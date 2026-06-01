@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>Link Rapido — Vaahanam</title>
+  <style>
+    :root {
+      --card: #1e293b;
+      --accent: #14b8a6;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, sans-serif;
+      background: linear-gradient(160deg, #0f172a, #134e4a);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    .wrap { max-width: 720px; margin: 0 auto; padding: 20px; }
+    h1 { font-size: 1.4rem; margin: 0 0 8px; }
+    p, li { color: var(--muted); line-height: 1.5; }
+    .card {
+      background: var(--card);
+      border-radius: 16px;
+      padding: 16px;
+      margin: 16px 0;
+      border: 1px solid #334155;
+    }
+    label { display: block; font-size: 0.85rem; margin: 10px 0 6px; color: var(--muted); }
+    input {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid #475569;
+      background: #0f172a;
+      color: var(--text);
+    }
+    button {
+      width: 100%;
+      margin-top: 12px;
+      padding: 12px;
+      border: none;
+      border-radius: 12px;
+      background: var(--accent);
+      color: #042f2e;
+      font-weight: 700;
+      font-size: 1rem;
+      cursor: pointer;
+    }
+    button.secondary { background: #334155; color: var(--text); }
+    .status { margin-top: 12px; padding: 10px; border-radius: 8px; display: none; font-size: 0.9rem; }
+    .status.ok { display: block; background: #064e3b; color: #ecfdf5; }
+    .status.err { display: block; background: #7f1d1d; color: #fee2e2; }
+    .status.wait { display: block; background: #1e3a5f; color: #dbeafe; }
+    .steps { padding-left: 18px; }
+    code { background: #0f172a; padding: 2px 6px; border-radius: 4px; font-size: 0.85em; }
+    a { color: var(--accent); }
+    .pill {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      margin-left: 8px;
+    }
+    .pill.ok { background: #064e3b; color: #6ee7b7; }
+    .pill.no { background: #422006; color: #fcd34d; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Link Rapido <span id="extPill" class="pill no">helper not detected</span></h1>
+    <p>Log in on Rapido normally — Vaahanam captures the session automatically. No copy/paste.</p>
+
+    <div class="card">
+      <label for="vaahanamToken">Vaahanam JWT</label>
+      <input id="vaahanamToken" placeholder="From Swagger POST /api/v1/auth/login" />
+      <p style="font-size:0.85rem;margin-top:8px">Passed via <code>?token=</code> in the URL when opened from Swagger.</p>
+    </div>
+
+    <div class="card">
+      <h2 style="margin:0 0 8px;font-size:1rem;color:var(--accent)">One-time setup (Chrome / Edge)</h2>
+      <ol class="steps">
+        <li>Open <code>chrome://extensions</code> → enable <strong>Developer mode</strong></li>
+        <li><strong>Load unpacked</strong> → select folder:<br>
+          <code>vaahanam/tools/rapido-capture-extension</code></li>
+        <li>Reload this page so the helper receives your JWT</li>
+      </ol>
+    </div>
+
+    <div class="card">
+      <h2 style="margin:0 0 8px;font-size:1rem;color:var(--accent)">Link Rapido</h2>
+      <ol class="steps">
+        <li>Click <strong>Open Rapido</strong> below (new tab on <code>m.rapido.bike</code>)</li>
+        <li>Log in with OTP on Rapido</li>
+        <li>Enter any pickup &amp; drop once (triggers <code>getFareEstimate</code> — needed for live fares)</li>
+        <li>This page updates automatically when captured</li>
+      </ol>
+      <button type="button" onclick="openRapido()">Open Rapido</button>
+      <div id="linkStatus" class="status wait">Waiting for Rapido session…</div>
+    </div>
+
+    <div class="card">
+      <h2 style="margin:0 0 8px;font-size:1rem;color:var(--text)">Why not DevTools automation?</h2>
+      <p style="font-size:0.9rem;margin:0">
+        DevTools runs inside the browser with special privileges. A normal web page (or iframe) cannot read another site's network traffic — that would be a security hole.
+        The capture helper runs <strong>on Rapido's page</strong> (same as DevTools sees it) and forwards the session to Vaahanam.
+        In the mobile app WebView, we inject the same script natively — no extension needed.
+      </p>
+    </div>
+  </div>
+
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const presetToken = params.get('token');
+    if (presetToken) {
+      document.getElementById('vaahanamToken').value = presetToken;
+      localStorage.setItem('vaahanamToken', presetToken);
+    } else {
+      const saved = localStorage.getItem('vaahanamToken');
+      if (saved) document.getElementById('vaahanamToken').value = saved;
+    }
+
+    const extPill = document.getElementById('extPill');
+    const linkStatus = document.getElementById('linkStatus');
+    let pollTimer = null;
+
+    function showStatus(kind, text) {
+      linkStatus.className = 'status ' + kind;
+      linkStatus.textContent = text;
+    }
+
+    function postToExtension(type, data) {
+      window.postMessage({ source: 'vaahanam-link', type, ...data }, '*');
+    }
+
+    function syncTokenToExtension() {
+      const token = document.getElementById('vaahanamToken').value.trim();
+      if (!token) return;
+      postToExtension('SET_VAAHANAM_TOKEN', { token });
+    }
+
+    function detectExtension() {
+      postToExtension('GET_STATUS', {});
+    }
+
+    window.addEventListener('message', (event) => {
+      if (event.source !== window || event.data?.source !== 'vaahanam-extension') return;
+
+      if (event.data.type === 'BRIDGE_READY' || event.data.type === 'EXTENSION_PONG') {
+        if (event.data.ok !== false) {
+          extPill.textContent = 'helper connected';
+          extPill.className = 'pill ok';
+          syncTokenToExtension();
+        }
+        return;
+      }
+
+      if (event.data.type === 'STATUS') {
+        if (event.data.error) {
+          extPill.textContent = 'install helper (see above)';
+          extPill.className = 'pill no';
+          return;
+        }
+        extPill.textContent = 'helper connected';
+        extPill.className = 'pill ok';
+        const res = event.data.payload;
+        if (res && res.lastLinkStatus && res.lastLinkStatus.linked) {
+          onLinked(res.lastLinkStatus);
+        } else if (res && res.lastLinkError) {
+          showStatus('err', res.lastLinkError);
+        }
+      }
+    });
+
+    function openRapido() {
+      syncTokenToExtension();
+      window.open('https://m.rapido.bike/home', '_blank', 'noopener');
+      showStatus('wait', 'Rapido opened — log in, then search a route once. Watching for capture…');
+      startPolling();
+    }
+
+    function onLinked(data) {
+      const headers = data.hasSessionHeaders ? 'with live-fare headers' : 'JWT only — search a route on Rapido for live fares';
+      showStatus('ok', 'Rapido linked for user ' + data.rapidoUserId + ' (' + headers + '). Try /journeys/suggest in Swagger.');
+      stopPolling();
+    }
+
+    async function pollStatus() {
+      const token = document.getElementById('vaahanamToken').value.trim();
+      if (!token) return;
+      try {
+        const res = await fetch('/api/v1/providers/rapido/status', {
+          headers: { Authorization: 'Bearer ' + token }
+        });
+        if (res.ok) {
+          const data = await res.json();
+          if (data.linked) onLinked(data);
+        }
+      } catch (e) { /* ignore */ }
+
+      if (typeof chrome !== 'undefined' && chrome.runtime?.sendMessage) {
+        postToExtension('GET_STATUS', {});
+      }
+    }
+
+    function startPolling() {
+      stopPolling();
+      pollTimer = setInterval(pollStatus, 2000);
+      pollStatus();
+    }
+
+    function stopPolling() {
+      if (pollTimer) clearInterval(pollTimer);
+      pollTimer = null;
+    }
+
+    document.getElementById('vaahanamToken').addEventListener('change', syncTokenToExtension);
+
+    // WebView: native app injects capture.inject.js and implements this callback
+    window.VaahanamRapidoBridge = {
+      onSessionCaptured: async function (session) {
+        const token = document.getElementById('vaahanamToken').value.trim();
+        if (!token) {
+          showStatus('err', 'Vaahanam JWT missing');
+          return;
+        }
+        const res = await fetch('/api/v1/providers/rapido/link', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: 'Bearer ' + token
+          },
+          body: JSON.stringify({
+            accessToken: session.accessToken,
+            rapidoUserId: session.rapidoUserId,
+            sessionHeaders: session.sessionHeaders || {}
+          })
+        });
+        const data = await res.json();
+        if (res.ok) onLinked(data);
+        else showStatus('err', data.detail || data.message || 'Link failed');
+      }
+    };
+
+    syncTokenToExtension();
+    detectExtension();
+    startPolling();
+  </script>
+</body>
+</html>

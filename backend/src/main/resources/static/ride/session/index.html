@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>Vaahanam — Ride session</title>
+  <style>
+    :root {
+      --card: #1e293b;
+      --accent: #38bdf8;
+      --ok: #34d399;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, sans-serif;
+      background: linear-gradient(165deg, #0f172a, #1e3a5f);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    .wrap { max-width: 720px; margin: 0 auto; padding: 20px; }
+    h1 { font-size: 1.35rem; margin: 0 0 6px; }
+    p { color: var(--muted); line-height: 1.5; }
+    .card {
+      background: var(--card);
+      border-radius: 16px;
+      padding: 16px;
+      margin: 14px 0;
+      border: 1px solid #334155;
+    }
+    label { display: block; font-size: 0.85rem; margin: 8px 0 6px; color: var(--muted); }
+    input {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid #475569;
+      background: #0f172a;
+      color: var(--text);
+    }
+    button {
+      width: 100%;
+      margin-top: 8px;
+      padding: 11px;
+      border: none;
+      border-radius: 12px;
+      background: var(--accent);
+      color: #0c4a6e;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    button.secondary { background: #334155; color: var(--text); }
+    .status {
+      margin-top: 10px;
+      padding: 10px;
+      border-radius: 8px;
+      font-size: 0.9rem;
+    }
+    .status.wait { background: #1e3a5f; color: #dbeafe; }
+    .status.ok { background: #064e3b; color: #ecfdf5; }
+    .status.err { background: #7f1d1d; color: #fee2e2; }
+    #legs { margin: 0; padding-left: 18px; color: var(--muted); }
+    #log {
+      max-height: 160px;
+      overflow: auto;
+      font-size: 0.8rem;
+      color: var(--muted);
+      font-family: ui-monospace, monospace;
+    }
+    code { background: #0f172a; padding: 2px 6px; border-radius: 4px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Ride + Metro + Ride</h1>
+    <p>Log into Rapido once in this browser session. Vaahanam plans the route; live fares and booking run in Rapido (no tokens stored on our server).</p>
+
+    <div class="card">
+      <label for="vaahanamToken">Vaahanam JWT</label>
+      <input id="vaahanamToken" placeholder="From login or ?token= in URL" />
+      <p style="font-size:0.85rem">Open with <code>?journeyId=&lt;uuid&gt;&amp;token=&lt;jwt&gt;</code> after <code>POST /api/v1/journeys/session/start</code>.</p>
+    </div>
+
+    <div class="card">
+      <h2 style="margin:0 0 8px;font-size:1rem;color:var(--accent)">Setup (desktop)</h2>
+      <p style="font-size:0.9rem">Load unpacked extension from <code>tools/rapido-capture-extension</code> so Rapido tabs get the inject hook.</p>
+      <button type="button" id="btnOpenRapido">Open Rapido</button>
+      <button type="button" class="secondary" id="btnRapidoReady">I&apos;m logged in (manual)</button>
+    </div>
+
+    <div class="card">
+      <p style="margin:0 0 6px"><strong>Current step</strong></p>
+      <p id="action" style="margin:0;color:var(--ok);font-weight:700">—</p>
+      <div id="status" class="status wait">Loading…</div>
+      <ul id="legs"></ul>
+      <button type="button" id="btnRefresh">Refresh plan</button>
+      <button type="button" class="secondary" id="btnLegComplete">Leg complete</button>
+    </div>
+
+    <div class="card">
+      <p style="margin:0 0 8px;font-size:0.9rem"><strong>Log</strong></p>
+      <div id="log"></div>
+    </div>
+  </div>
+  <script src="/ride/session/rapido-executor.js"></script>
+</body>
+</html>

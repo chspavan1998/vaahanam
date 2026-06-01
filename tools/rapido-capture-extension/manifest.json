@@ -1,0 +1,45 @@
+{
+  "manifest_version": 3,
+  "name": "Vaahanam Rapido Capture",
+  "version": "1.0.0",
+  "description": "Automatically links your Rapido session to Vaahanam when you log in on m.rapido.bike",
+  "permissions": ["storage"],
+  "host_permissions": [
+    "https://m.rapido.bike/*",
+    "http://localhost:8080/*",
+    "http://127.0.0.1:8080/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://m.rapido.bike/*"],
+      "js": ["rapido-main.js"],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": ["https://m.rapido.bike/*"],
+      "js": ["rapido-bridge.js"],
+      "run_at": "document_start",
+      "world": "ISOLATED"
+    },
+    {
+      "matches": [
+        "http://localhost:8080/link/rapido*",
+        "http://127.0.0.1:8080/link/rapido*",
+        "http://localhost:8080/ride/session*",
+        "http://127.0.0.1:8080/ride/session*"
+      ],
+      "js": ["link-page.js", "session-page.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "externally_connectable": {
+    "matches": [
+      "http://localhost:8080/*",
+      "http://127.0.0.1:8080/*"
+    ]
+  }
+}

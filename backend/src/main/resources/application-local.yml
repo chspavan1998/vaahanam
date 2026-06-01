@@ -1,0 +1,15 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/vaahanam
+    username: vaahanam
+    password: vaahanam
+    driver-class-name: org.postgresql.Driver
+  data:
+    redis:
+      host: localhost
+      port: 6379
+
+logging:
+  level:
+    com.vaahanam: DEBUG
+    org.springframework.security: INFO

@@ -1,0 +1,163 @@
+@baseUrl = http://localhost:8080
+@token = {{login.response.body.accessToken}}
+
+### Register
+# @name register
+POST {{baseUrl}}/api/v1/auth/register
+Content-Type: application/json
+
+{
+  "phone": "+919900001234",
+  "email": "test@vaahanam.dev",
+  "displayName": "Test User",
+  "password": "password123"
+}
+
+### Login (demo host)
+# @name login
+POST {{baseUrl}}/api/v1/auth/login
+Content-Type: application/json
+
+{
+  "phone": "+919876543210",
+  "password": "password123"
+}
+
+### Price compare — Miyapur to HITEC City
+POST {{baseUrl}}/api/v1/pricing/compare
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "fromLat": 17.4948,
+  "fromLng": 78.3727,
+  "toLat": 17.4434,
+  "toLng": 78.3772,
+  "vehicleClass": "ECONOMY"
+}
+
+### Plan journey A → Metro → B
+# @name plan
+POST {{baseUrl}}/api/v1/journeys/plan
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "originLat": 17.4833158,
+  "originLng": 78.3601413,
+  "destinationLat": 17.41708,
+  "destinationLng": 78.4516017,
+  "preferredProvider": "RAPIDO"
+}
+
+### Suggest all route options (direct + ride/metro/ride)
+POST {{baseUrl}}/api/v1/journeys/suggest
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "originLat": 17.4833158,
+  "originLng": 78.3601413,
+  "destinationLat": 17.41708,
+  "destinationLng": 78.4516017
+}
+
+### Link Rapido — paste getFareEstimate cURL from Chrome DevTools (recommended)
+POST {{baseUrl}}/api/v1/providers/rapido/link/curl
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "curl": "curl 'https://m.rapido.bike/pwa/api/pricing/getFareEstimate' -H 'authorization: Bearer ...' -H 'x-m: ...' ..."
+}
+
+### Link Rapido — OTP verify (JWT only; still need /link/curl for x-m headers)
+POST {{baseUrl}}/api/v1/providers/rapido/otp/verify
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "mobile": "9876543210",
+  "otp": "123456"
+}
+
+### Rapido link status
+GET {{baseUrl}}/api/v1/providers/rapido/status
+Authorization: Bearer {{token}}
+
+### Link page (legacy): http://localhost:8080/link/rapido?token={{token}}
+
+### Session journey — ride + metro + ride (primary flow)
+# @name sessionStart
+POST {{baseUrl}}/api/v1/journeys/session/start
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "originLat": 17.4833158,
+  "originLng": 78.3601413,
+  "destinationLat": 17.41708,
+  "destinationLng": 78.4516017,
+  "pickupLabel": "Hafeezpet",
+  "dropLabel": "Banjara Hills"
+}
+
+### Session page (browser): http://localhost:8080/ride/session?journeyId={{sessionStart.response.body.journeyId}}&token={{token}}
+
+### Automation manifest
+GET {{baseUrl}}/api/v1/journeys/{{sessionStart.response.body.journeyId}}/automation
+Authorization: Bearer {{token}}
+
+### Create journey from plan
+# @name createJourney
+POST {{baseUrl}}/api/v1/journeys
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "planId": "{{plan.response.body.planId}}"
+}
+
+### Start journey
+POST {{baseUrl}}/api/v1/journeys/{{createJourney.response.body.id}}/start
+Authorization: Bearer {{token}}
+
+### Search carpool rides
+GET {{baseUrl}}/api/v1/carpool/rides/search?fromLat=17.49&fromLng=78.37&toLat=17.44&toLng=78.38
+Authorization: Bearer {{token}}
+
+### Host a carpool ride
+POST {{baseUrl}}/api/v1/carpool/rides
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "originLat": 17.4948,
+  "originLng": 78.3727,
+  "destinationLat": 17.4434,
+  "destinationLng": 78.3772,
+  "departTime": "18:30:00",
+  "seatsTotal": 2,
+  "pricePerSeat": 60.00,
+  "vehicleType": "CAR",
+  "notes": "Evening return ride"
+}
+
+### Login as demo rider
+# @name riderLogin
+POST {{baseUrl}}/api/v1/auth/login
+Content-Type: application/json
+
+{
+  "phone": "+919876543211",
+  "password": "password123"
+}
+
+### Book carpool (replace rideId)
+POST {{baseUrl}}/api/v1/carpool/rides/{{rideId}}/book
+Authorization: Bearer {{riderLogin.response.body.accessToken}}
+Content-Type: application/json
+
+{
+  "seats": 1
+}
